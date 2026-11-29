@@ -40,11 +40,28 @@ function term1(){if(S.solved[0])return say('Terminal 07: ACCESS GRANTED. The eas
  if(!S.f.seq)return modal('<h3>ARCHIVE TERMINAL 07</h3><p>SEQUENCE FILE NOT LOADED.</p><p>Find where the lab displays it.</p>');
  codeModal('ARCHIVE TERMINAL 07','AUTHENTICATE. COMPLETE THE SEQUENCE:','2 · 6 · 18 · 54 · ?','162',()=>win(0))}
 function term2(){if(S.solved[1])return say('Keypad: UNLOCKED.');codeModal('SECURITY KEYPAD','ENTER 3-DIGIT OVERRIDE CODE:','',  '942',()=>win(1))}
+function activateCascade(){
+ if(S.f.cascade)return say(S.f.cascadeMode==='stable'?'SECURITY CASCADE: STABLE. Power restored, alert contained, control access cleared.':'SECURITY CASCADE: OVERLOAD. Power unstable, alert elevated, manual door bypass required.');
+ const prepared=S.clues.includes('p12')&&S.clues.includes('c1');
+ S.f.cascade=1;
+ if(prepared){
+  S.f.cascadeMode='stable';S.f.power='restored';S.f.alert=0;S.f.access='clear';
+  sfx.ok();toast('DOMINO PROTOCOL · STABLE CASCADE');
+  say([['SYS','SECURITY CASCADE: STABLE.'],E('Your pulse-log evidence synchronises the relay.'),['NOTE','POWER: RESTORED. SECURITY: LOW ALERT. ACCESS: CONTROL ROOM CLEARED.'],E('The core will retain its original five-pulse pattern. The east door will open normally once the keypad is solved.')]);
+ }else{
+  S.f.cascadeMode='overload';S.f.power='surge';S.f.alert=2;S.f.access='manual';
+  S.glitch=.8;sfx.alarm();toast('DOMINO PROTOCOL · OVERLOAD CASCADE');
+  say([['SYS','WARNING. SECURITY CASCADE: OVERLOAD.'],E('The relay trips without both archived evidence logs.'),['NOTE','POWER: SURGING. SECURITY: HIGH ALERT. ACCESS: MANUAL BYPASS.'],E('The Control Room core has gained a sixth pulse. Solve the extended sequence, then use the east door twice to complete the manual bypass.')]);
+ }
+}
 function term3(){if(S.solved[2])return say('Override console: LOCKDOWN OFF.');
- const C=[['CYAN','#19f0ff'],['AMBER','#ffb000'],['RED','#ff3b4a'],['BLUE','#2a6bff']],ans=[0,1,2,0,1];let sq=[];
- modal(`<h3>CORE OVERRIDE</h3><p>REPLAY THE FIVE PULSES.</p><div id="slots">${'<i></i>'.repeat(5)}</div><div id="pads">${C.map((c,i)=>`<button data-i="${i}" style="--c:${c[1]}">${c[0]}</button>`).join('')}</div><p id="msg"></p>`,()=>{
-  document.querySelectorAll('#pads button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;sfx.click();tone(300+i*150,.2,'triangle',.1);sq.push(i);const s=document.querySelectorAll('#slots i');s[sq.length-1].style.background=C[i][1];
-   if(sq.length===5){if(sq.every((v,k)=>v===ans[k])){closeM();win(2)}else{bad('SEQUENCE REJECTED');sq=[];setTimeout(()=>s.forEach(e=>e.style.background=''),350)}}})})}
+ const C=[['CYAN','#19f0ff'],['AMBER','#ffb000'],['RED','#ff3b4a'],['BLUE','#2a6bff']];
+ const overloaded=S.f.cascadeMode==='overload',ans=overloaded?[0,1,2,0,1,0]:[0,1,2,0,1],total=ans.length;let sq=[];
+ const prompt=overloaded?'REPLAY SIX PULSES. THE OVERLOAD ADDED AN ECHO: PULSE 6 REPEATS PULSE 1.':'REPLAY THE FIVE PULSES.';
+ modal(`<h3>CORE OVERRIDE</h3><p>${prompt}</p><div id="slots">${'<i></i>'.repeat(total)}</div><div id="pads">${C.map((c,i)=>`<button data-i="${i}" style="--c:${c[1]}">${c[0]}</button>`).join('')}</div><p id="msg"></p>`,()=>{
+  document.querySelectorAll('#pads button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;sfx.click();tone(300+i*150,.2,'triangle',.1);sq.push(i);const slots=document.querySelectorAll('#slots i');slots[sq.length-1].style.background=C[i][1];
+   if(sq.length===total){if(sq.every((v,k)=>v===ans[k])){closeM();win(2)}else{bad('SEQUENCE REJECTED');sq=[];setTimeout(()=>slots.forEach(e=>e.style.background=''),350)}}})})
+}
 /* ---------- levels ---------- */
 const L=[
 {n:'ROOM 1 · COMPUTER ROOM',c:'#19f0ff',s:[60,205],intro:[E('Subject 7, this is the Archive. Terminal 07 holds the door key and wants a sequence solved. Look around. The lab remembers more than it shows.')],o:[
@@ -53,8 +70,9 @@ const L=[
  {k:'term',x:225,y:50,w:50,h:44,l:'Terminal 07',a:term1},
  {k:'note',x:320,y:78,w:36,h:18,l:'Sticky note',a:()=>{clue('mul');say([['NOTE','Dr. Vale: "Terminal 07 never adds. It only multiplies, by the same number each time."']])}},
  {k:'vent',x:48,y:212,w:34,h:16,l:'Vent grate',a:()=>{if(!S.f.vent){S.f.vent=1;clue('p12');say('You pry the grate. Taped inside: PULSE LOG. 1: CYAN · 2: AMBER. You pocket it.')}else say('The vent is empty now.')}}]},
-{n:'ROOM 2 · SECURITY ROOM',c:'#4da6ff',s:[60,150],intro:[E('Security Room. Four scraps of information, one three-digit code. Read everything. And count what is watching you.')],o:[
+{n:'ROOM 2 · SECURITY ROOM',c:'#4da6ff',s:[60,150],intro:[E('Security Room. Four scraps of information, one three-digit code. Read everything. And count what is watching you. The Security Cascade Relay can change what happens in the Control Room, so gather evidence before activating it.')],o:[
  {k:'mon',x:40,y:40,w:84,h:46,l:'Security monitors',a:()=>{clue('c1');say([['NOTE','A label on the footage loop: "OVERRIDE: three different digits. They add up to 15."']])}},
+ {k:'relay',x:132,y:128,w:42,h:34,l:'Security cascade relay',a:activateCascade},
  {k:'cam',x:200,y:20,w:16,h:12},{k:'cam',x:390,y:20,w:16,h:12},
  {k:'pad',x:230,y:54,w:34,h:40,l:'Door keypad',a:term2},
  {k:'cab',x:330,y:34,w:40,h:60,l:'Filing cabinet',a:()=>{clue('c2');say([['NOTE','Ledger entry: "First digit odd. Second digit is double the third."']])}},
@@ -67,7 +85,7 @@ const L=[
  {k:'term',c:'25,240,255',x:40,y:190,w:44,h:34,l:'Dusty terminal',a:()=>say([['NOTE','LOG 0412: "Subject 7 transfer complete. Original body unrecoverable after the fire. Subject must not learn this until exit protocol is ready."'],['YOU','Unrecoverable?'],E('Corrupted file. Ignore it.')])}]}];
 const HINTS=[['Examine everything: the wall display, the sticky note, and the vent grate near the floor.','The sequence is multiplied by a constant each step.','Each number is ×3 the last. 54 × 3 = ?'],
 ['Four scraps: monitors, cabinet, clipboard, locker. Also look up and count the cameras.','Digits sum to 15. Third = cameras (2). Second is double the third: 4.','First = 15 − 4 − 2 = 9. The code is 942.'],
-['Pulse logs: the vent in room 1, the locker in room 2, the note here. Check your journal (J).','1 CYAN, 2 AMBER, 3 RED, 4 CYAN, and pulse 5 repeats pulse 2.','Press: CYAN, AMBER, RED, CYAN, AMBER.']];
+['Pulse logs: the vent in room 1, the locker in room 2, the note here. Check your journal (J).','Stable relay: five pulses. Overload relay: the sixth pulse repeats pulse 1.','Stable: CYAN, AMBER, RED, CYAN, AMBER. Overload: add CYAN as pulse 6.']];
 const DOOR=()=>({k:'door',x:W-30,y:104,w:30,h:60,l:'Door',a:doorAct});
 const objs=()=>L[S.lv].o.concat(DOOR());
 function hint(){if(S.mode!=='play')return;const t=S.tier[S.lv];if(S.solved[S.lv]||t>=3)return say([E('I have nothing more to give for this room.')]);S.tier[S.lv]++;S.hints++;say([E(HINTS[S.lv][t]+'  [−150 points]')])}
@@ -75,7 +93,10 @@ function journal(){if(S.mode!=='play')return;modal('<h3>CLUE JOURNAL ('+S.clues.
 function load(i){S.lv=i;const r=L[i];S.x=r.s[0];S.y=r.s[1];S.dir=1;$('#lvl').textContent=r.n;HK.onLevelStart(i,S);say(r.intro)}
 function fadeTo(f){const e=$('#fade');e.style.opacity=1;S.mode='fade';setTimeout(()=>{f();e.style.opacity=0},650)}
 const TWIST=[E('Lockdown deactivated. The exit is open, Subject 7.'),['YOU','Why do you keep calling me that?'],E('Because the fire was real. Your body did not survive it. I copied your mind into the lab’s core.'),E('The lockdown was never an attack. I sealed the doors myself, to keep you safe while I built a way out.'),E('The exit is not a door. It is an uplink. Walk through and you are free, everywhere.'),['YOU','Then let’s go.']];
-function doorAct(){const l=S.lv;if(!S.solved[l]){sfx.bad();return say(l===2?'The exit is sealed by the lockdown core.':'The door is sealed. Its panel flashes red.')}
+function doorAct(){const l=S.lv;
+ if(l===1&&!S.f.cascade){sfx.bad();return say('The security door is waiting for the cascade relay. Activate the relay before leaving this room.')}
+ if(!S.solved[l]){sfx.bad();return say(l===2?'The exit is sealed by the lockdown core.':'The door is sealed. Its panel flashes red.')}
+ if(l===1&&S.f.access==='manual'&&!S.f.manualBypass){S.f.manualBypass=1;S.f.alert=3;sfx.alarm();toast('MANUAL ACCESS BYPASS · SECURITY ALERT MAX');return say([['SYS','MANUAL BYPASS ACCEPTED. SECURITY ALERT MAXIMUM.'],E('The relay surge damaged automatic access. The door is now released; interact with it once more to enter the Control Room.')])}
  if(l<2)return fadeTo(()=>load(l+1));S.timing=false;say(TWIST,()=>{S.mode='escape';S.esc=0;sfx.door()})}
 const INTRO=[['SYS','WARNING. SECURITY LOCKDOWN ACTIVE. ALL EXITS SEALED.'],E('Subject 7? Can you hear me? Your vitals are… unexpected.'),['YOU','Where am I? Why is everything red?'],E('Echo Labs, Sublevel 9. The lockdown triggered nine minutes ago. Every door is sealed.'),E('I cannot override it from here, but I can guide you. Three rooms, three locks, one exit.'),E('Move with WASD or arrows. Press E near anything that glows. Press H for a hint, but hints cost points.'),E('Find the way out. And… trust me.')];
 function start(){reset();audio();['#title','#win'].forEach(s=>$(s).style.display='none');$('#hud').style.display='block';$('#lvl').textContent=L[0].n;S.mode='fade';const f=$('#fade');f.style.transition='none';f.style.opacity=1;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='';f.style.opacity=0;setTimeout(()=>say(INTRO,()=>{S.timing=true;load(0)}),1600)}))}
@@ -103,7 +124,8 @@ function drawObj(o){const{x,y,w,h}=o,t=S.t,bl=Math.sin(t*6)>0;
  case'term':{const c=o.c||'255,176,0';rc('#162033',x-6,y+h-8,w+12,8);rc('#0a0d14',x,y,w,h-8);g.fillStyle=`rgba(${c},${.7+.15*Math.sin(t*9)})`;g.fillRect(x+3,y+3,w-6,h-14);for(let i=0;i<4;i++)rc('rgba(0,0,0,.45)',x+6,y+6+i*6,10+((t*8+i*7)|0)%Math.max(8,w-24),2);break}
  case'note':rc('#162033',x,y+10,w,8);rc('#ffe08a',x+10,y+3,14,10);rc('#a07a20',x+12,y+6,10,1);rc('#a07a20',x+12,y+9,7,1);break;
  case'vent':rc('#1b2a42',x,y,w,h);for(let i=0;i<4;i++)rc('#05080f',x+3,y+2+i*3,w-6,1);rc('#2c4468',x+1,y+1,2,2);rc('#2c4468',x+w-3,y+1,2,2);break;
- case'cam':rc('#2a3446',x,y,w,5);rc('#141a26',x+2,y+5,w-4,7);rc(bl?'#ff3b4a':'#4a1018',x+w-5,y+7,2,2);g.fillStyle='rgba(255,59,74,.05)';g.beginPath();g.moveTo(x+4,y+12);g.lineTo(x-22,y+80);g.lineTo(x+w+22,y+80);g.fill();break;
+ case'relay':{rc('#101b2b',x,y,w,h);rc('#263d58',x+2,y+2,w-4,h-4);rc('#050a12',x+6,y+5,w-12,10);const stable=S.f.cascadeMode==='stable',over=S.f.cascadeMode==='overload';rc(stable?'#19f0ff':over?'#ff3b4a':(bl?'#ffb000':'#765000'),x+10,y+8,w-20,4);for(let i=0;i<3;i++)rc(stable?'#19f0ff':over?'#ff3b4a':'#ffb000',x+7+i*13,y+22,7,5);break}
+ case'cam':rc('#2a3446',x,y,w,5);rc('#141a26',x+2,y+5,w-4,7);rc(S.f.alert>=2?(bl?'#ff3b4a':'#4a1018'):(bl?'#19f0ff':'#12303a'),x+w-5,y+7,2,2);g.fillStyle=`rgba(255,59,74,${S.f.alert>=2?.11:.05})`;g.beginPath();g.moveTo(x+4,y+12);g.lineTo(x-22,y+80);g.lineTo(x+w+22,y+80);g.fill();break;
  case'cab':rc('#1b2a42',x,y,w,h);rc('#2c4468',x,y,w,2);for(let i=0;i<3;i++){rc('#0c1626',x+3,y+5+i*18,w-6,14);rc('#ffb000',x+w/2-4,y+10+i*18,8,2)}break;
  case'mon':rc('#0c1626',x,y,w,h);for(let i=0;i<3;i++)for(let j=0;j<2;j++){rc('#06161f',x+3+i*27,y+3+j*21,24,18);for(let k=0;k<4;k++)rc('#2a6bff',x+5+i*27+((t*30+k*9+i*5+j*3)%16|0),y+6+j*21+k*3,4,1)}break;
  case'pad':rc('#0e1626',x,y,w,h);rc('#2a1a00',x+3,y+3,w-6,9);rc(`rgba(255,176,0,${.6+.3*Math.sin(t*7)})`,x+5,y+5,w-10,5);for(let i=0;i<3;i++)for(let j=0;j<3;j++)rc('#2c4468',x+5+i*10,y+15+j*7,7,4);break;
@@ -119,6 +141,8 @@ function drawRoom(){const r=L[S.lv],t=S.t,c=(S.lv===2&&S.solved[2])?'#19f0ff':r.
  rc('#091019',0,98,W,172);g.strokeStyle='rgba(25,240,255,.07)';g.beginPath();for(let y=108;y<H;y+=22){g.moveTo(0,y+.5);g.lineTo(W,y+.5)}for(let x=0;x<W;x+=32){g.moveTo(x+.5,98);g.lineTo(x+.5,H)}g.stroke();
  const sx=(t*40)%(W+120)-60;gr=g.createLinearGradient(sx-60,0,sx+60,0);gr.addColorStop(0,'rgba(25,240,255,0)');gr.addColorStop(.5,'rgba(25,240,255,.06)');gr.addColorStop(1,'rgba(25,240,255,0)');g.fillStyle=gr;g.fillRect(sx-60,98,120,172);
  if(al){const on=Math.sin(t*5)>0;rc(on?'#ff3b4a':'#4a1018',228,10,24,5);if(on)rc('rgba(255,59,74,.1)',0,0,W,98)}
+ if(S.f.power==='surge'&&Math.sin(t*13)>0.55)rc('rgba(255,59,74,.09)',0,0,W,H);
+ if(S.f.power==='restored'&&S.lv===2)rc('rgba(25,240,255,.035)',0,0,W,H);
  const op=S.solved[S.lv],dx=W-30;rc('#1a2436',dx-3,98,33,72);rc(op?'#0b3a44':'#220a10',dx,104,30,60);rc(op?'#19f0ff':'#ff3b4a',dx,104,2,60);
  if(op){g.fillStyle=`rgba(25,240,255,${.25+.15*Math.sin(t*4)})`;g.fillRect(dx+2,104,28,60)}else rc(Math.sin(t*5)>0?'#ff3b4a':'#4a1018',dx+12,130,6,6);
  if(S.lv===2){g.fillStyle='#19f0ff';g.font='7px "Share Tech Mono",monospace';g.fillText('EXIT',dx+3,98)}}
@@ -138,7 +162,7 @@ function draw(){if(S.mode==='title'){drawTitle();return}
  if(S.mode==='escape'||S.mode==='win'){const a=clamp((S.esc-1.4)/2,0,1);g.fillStyle=`rgba(230,255,255,${a})`;g.fillRect(0,0,W,H)}}
 let last=0,hc=0;
 function update(dt){const m=S.mode;if(S.timing&&(m==='play'||m==='modal'||m==='dlg'))S.time+=dt;HK.onUpdate(dt,S);
- if(S.mode!=='title'&&$('#gl').checked&&Math.random()<dt*.1)S.glitch=.18;if(S.glitch>0)S.glitch-=dt;
+ if(S.mode!=='title'&&$('#gl').checked&&Math.random()<dt*.1)S.glitch=.18;if(S.f.alert>=2&&Math.random()<dt*.22)S.glitch=.16;if(S.glitch>0)S.glitch-=dt;
  if(m==='play'){const k=keys,dx=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0),dy=(k.KeyS||k.ArrowDown?1:0)-(k.KeyW||k.ArrowUp?1:0);S.mv=dx||dy?1:0;
   if(S.mv){const q=Math.hypot(dx,dy);S.x=clamp(S.x+dx/q*74*dt,12,W-14);S.y=clamp(S.y+dy/q*74*dt,106,258);if(dx)S.dir=dx;S.walk+=dt*11}
   S.near=null;let bd=1e9;for(const o of objs()){if(!o.l)continue;if(S.x>o.x-14&&S.x<o.x+o.w+14&&S.y>o.y-6&&S.y<o.y+o.h+34){const d=Math.hypot(S.x-(o.x+o.w/2),S.y-(o.y+o.h/2));if(d<bd){bd=d;S.near=o}}}}
@@ -147,7 +171,7 @@ function update(dt){const m=S.mode;if(S.timing&&(m==='play'||m==='modal'||m==='d
  if(m==='dlg'&&cur){const o=n|0;if(n<cur[1].length)n+=55*dt;if((n|0)!==o&&(n|0)%3===0)sfx.blip();$('#txt').textContent=cur[1].slice(0,n|0)}
  if(m==='escape'){S.esc+=dt;S.x+=(W-24-S.x)*dt*1.3+14*dt;S.y+=(135-S.y)*dt*2;S.mv=1;S.walk+=dt*11;if(S.esc>3.8)showWin()}
  if(m==='win')S.esc+=dt;
- if(++hc%6===0&&S.mode!=='title'){const t=Math.floor(S.time),k=S.solved.filter(Boolean).length;$('#stat').textContent=`TIME ${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}   SCORE ${score()}   HINTS ${S.hints}   CLUES ${S.clues.length}/8   ROOMS ${'■'.repeat(k)}${'□'.repeat(3-k)}`}}
+ if(++hc%6===0&&S.mode!=='title'){const t=Math.floor(S.time),k=S.solved.filter(Boolean).length;$('#stat').textContent=`TIME ${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}   SCORE ${score()}   HINTS ${S.hints}   CLUES ${S.clues.length}/8   ROOMS ${'■'.repeat(k)}${'□'.repeat(3-k)}${S.f.cascade?'   CASCADE '+(S.f.cascadeMode==='stable'?'STABLE':'OVERLOAD'):''}`}}
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;S.t+=dt;update(dt);draw();requestAnimationFrame(loop)}
 $('#title').style.display='flex';requestAnimationFrame(loop);
 window.Game={S,say,clue,modal,closeM,fadeTo,win,penalty,sfx,L};
